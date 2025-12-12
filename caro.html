@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cờ Caro (Gomoku)</title>
+    
+    <style>
+        /* 1. CSS CƠ BẢN VÀ BỐ CỤC */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f4f8;
+            color: #333;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+
+        /* 2. KHU VỰC THÔNG TIN */
+        #status {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            font-weight: bold;
+            padding: 10px 20px;
+            border-radius: 8px;
+            background-color: #ecf0f1;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        #reset-button {
+            padding: 10px 20px;
+            font-size: 1em;
+            cursor: pointer;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            margin-top: 20px;
+            transition: background-color 0.3s;
+        }
+
+        #reset-button:hover {
+            background-color: #c0392b;
+        }
+
+        /* 3. LƯỚI CỜ CARO (BOARD) */
+        #board {
+            display: grid;
+            /* Lưới 15x15 */
+            grid-template-columns: repeat(15, 30px);
+            grid-template-rows: repeat(15, 30px);
+            border: 5px solid #34495e;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            background-color: #f7dc6f; /* Màu gỗ nhạt */
+        }
+
+        /* Ô CỜ (CELL) */
+        .cell {
+            width: 30px;
+            height: 30px;
+            box-sizing: border-box;
+            /* Tạo đường kẻ lưới */
+            border: 1px solid #7f8c8d;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        /* 4. QUÂN CỜ (STONES) */
+        /* Ký hiệu X (Người chơi 1) */
+        .cell.X::after {
+            content: 'X';
+            color: #3498db; /* Xanh dương */
+            font-weight: bold;
+            font-size: 24px;
+        }
+        
+        /* Ký hiệu O (Người chơi 2) */
+        .cell.O::after {
+            content: 'O';
+            color: #e67e22; /* Cam */
+            font-weight: bold;
+            font-size: 24px;
+        }
+        
+        /* Đánh dấu ô thắng */
+        .cell.win {
+            background-color: #2ecc71; /* Xanh lá */
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { opacity: 1; }
+            to { opacity: 0.7; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Cờ Caro (Gomoku)</h1>
+    <div id="status">Lượt của Người chơi X</div>
+
+    <div id="board">
+        </div>
+    
+    <button id="reset-button" onclick="resetGame()">Chơi lại</button>
+
+    <script>
+        // 1. KHỞI TẠO BIẾN
+        const BOARD_SIZE = 15;
+        const WIN_COUNT = 5; // Cần 5 quân để thắng
+        let boardState = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(''));
+        let currentPlayer = 'X';
+        let isGameOver = false;
+        const boardElement = document.getElementById('board');
+        const statusElement = document.getElementById('status');
+
+        // 2. TẠO GIAO DIỆN BÀN CỜ
+        function createBoard() {
+            boardElement.innerHTML = ''; // Xóa bàn cờ cũ
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', handleCellClick);
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        // 3. XỬ LÝ LƯỢT ĐI
+        function handleCellClick(event) {
+            if (isGameOver) return;
+            
+            const cell = event.target;
+            const r = parseInt(cell.dataset.row);
+            const c = parseInt(cell.dataset.col);
+
+            // Kiểm tra ô đã được đánh chưa
+            if (boardState[r][c] !== '') {
+                return;
+            }
+
+            // Cập nhật trạng thái và giao diện
+            boardState[r][c] = currentPlayer;
+            cell.classList.add(currentPlayer);
+            
+            // Kiểm tra chiến thắng
+            if (checkWin(r, c)) {
+                isGameOver = true;
+                statusElement.textContent = `Người chơi ${currentPlayer} THẮNG cuộc! 🎉`;
+                return;
+            }
+
+            // Chuyển lượt
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            statusElement.textContent = `Lượt của Người chơi ${currentPlayer}`;
+        }
+
+        // 4. KIỂM TRA ĐIỀU KIỆN THẮNG
+        function checkWin(r, c) {
+            const player = boardState[r][c];
+
+            // Danh sách 4 hướng cần kiểm tra (Ngang, Dọc, Chéo chính, Chéo phụ)
+            const directions = [
+                [0, 1],   // Ngang (col)
+                [1, 0],   // Dọc (row)
+                [1, 1],   // Chéo chính (đường chéo xuôi)
+                [1, -1]   // Chéo phụ (đường chéo ngược)
+            ];
+
+            for (const [dr, dc] of directions) {
+                let count = 1;
+                let winningCells = [[r, c]];
+
+                // Kiểm tra theo hướng dương (ví dụ: sang phải)
+                for (let i = 1; i < WIN_COUNT; i++) {
+                    const nr = r + dr * i;
+                    const nc = c + dc * i;
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && boardState[nr][nc] === player) {
+                        count++;
+                        winningCells.push([nr, nc]);
+                    } else {
+                        break;
+                    }
+                }
+
+                // Kiểm tra theo hướng âm (ví dụ: sang trái)
+                for (let i = 1; i < WIN_COUNT; i++) {
+                    const nr = r - dr * i;
+                    const nc = c - dc * i;
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && boardState[nr][nc] === player) {
+                        count++;
+                        winningCells.push([nr, nc]);
+                    } else {
+                        break;
+                    }
+                }
+
+                if (count >= WIN_COUNT) {
+                    markWinningCells(winningCells);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // 5. ĐÁNH DẤU Ô THẮNG
+        function markWinningCells(cells) {
+            cells.forEach(([r, c]) => {
+                const index = r * BOARD_SIZE + c;
+                boardElement.children[index].classList.add('win');
+            });
+        }
+
+        // 6. TẠO LẠI TRÒ CHƠI
+        function resetGame() {
+            boardState = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(''));
+            currentPlayer = 'X';
+            isGameOver = false;
+            statusElement.textContent = 'Lượt của Người chơi X';
+            createBoard();
+        }
+
+        // Bắt đầu trò chơi khi tải trang
+        document.addEventListener('DOMContentLoaded', createBoard);
+    </script>
+</body>
+</html>
